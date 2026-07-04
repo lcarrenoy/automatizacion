@@ -1,0 +1,208 @@
+# ===================================================================
+# SCRIPT DE CREACION AUTOMATICA PARA LA EXTENSION "QUICK LINK COPIER"
+# ===================================================================
+
+# --- Definicion de la estructura ---
+$folderName = "QuickLinkCopier"
+$subFolderName = "icons"
+$desktopPath = [System.Environment]::GetFolderPath('Desktop')
+$projectPath = Join-Path -Path $desktopPath -ChildPath $folderName
+
+# --- Contenido de cada archivo ---
+
+# 1. manifest.json
+$manifestContent = @"
+{
+  "manifest_version": 3,
+  "name": "Quick Link Copier",
+  "version": "1.0",
+  "description": "Copia el título y la URL de la página actual con un solo clic.",
+  "permissions": [
+    "activeTab"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Copiar Título y URL"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
+"@
+
+# 2. popup.html
+$popupHtmlContent = @"
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="icons/icon32.png" class="logo">
+            <h2>Quick Link Copier</h2>
+        </div>
+        <div class="content">
+            <label>Título de la Página:</label>
+            <p id="page-title">Cargando...</p>
+            <label>URL de la Página:</label>
+            <p id="page-url">Cargando...</p>
+        </div>
+        <button id="copy-btn" class="btn">📋 Copiar Información</button>
+        <p id="status-message"></p>
+    </div>
+    <script src="popup.js"></script>
+</body>
+</html>
+"@
+
+# 3. popup.js
+$popupJsContent = @"
+document.addEventListener('DOMContentLoaded', () => {
+    const pageTitleElement = document.getElementById('page-title');
+    const pageUrlElement = document.getElementById('page-url');
+    const copyBtn = document.getElementById('copy-btn');
+    const statusMessage = document.getElementById('status-message');
+    let formattedTextToCopy = '';
+
+    // Obtener la informacion de la pestaña activa al abrir el popup
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const activeTab = tabs[0];
+        if (activeTab) {
+            const title = activeTab.title;
+            const url = activeTab.url;
+
+            pageTitleElement.textContent = title;
+            pageUrlElement.textContent = url;
+            
+            // Prepara el texto para ser copiado
+            formattedTextToCopy = `${title}\n${url}`;
+        }
+    });
+
+    // Añadir funcionalidad al boton de copiar
+    copyBtn.addEventListener('click', () => {
+        if (formattedTextToCopy) {
+            navigator.clipboard.writeText(formattedTextToCopy)
+                .then(() => {
+                    statusMessage.textContent = '¡Copiado!';
+                    statusMessage.style.color = '#28a745';
+                    setTimeout(() => {
+                        statusMessage.textContent = '';
+                    }, 2000);
+                })
+                .catch(err => {
+                    statusMessage.textContent = 'Error al copiar.';
+                    statusMessage.style.color = '#dc3545';
+                    console.error('Error al copiar: ', err);
+                });
+        }
+    });
+});
+"@
+
+# 4. styles.css
+$stylesCssContent = @"
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    width: 320px;
+    margin: 0;
+    padding: 10px;
+    background-color: #f9f9f9;
+}
+.container {
+    display: flex;
+    flex-direction: column;
+}
+.header {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #e0e0e0;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+}
+.logo {
+    width: 24px;
+    height: 24px;
+    margin-right: 10px;
+}
+h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #333;
+}
+.content {
+    text-align: left;
+}
+label {
+    font-weight: 600;
+    font-size: 12px;
+    color: #555;
+}
+p {
+    font-size: 13px;
+    color: #111;
+    margin: 4px 0 12px 0;
+    word-wrap: break-word; /* Evita que las URLs largas rompan el layout */
+    border: 1px solid #eee;
+    padding: 6px;
+    border-radius: 4px;
+    background-color: #fff;
+}
+.btn {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 5px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    background-color: #007bff;
+    color: white;
+    transition: background-color 0.2s;
+}
+.btn:hover {
+    background-color: #0056b3;
+}
+#status-message {
+    margin-top: 8px;
+    height: 16px;
+    font-size: 12px;
+    text-align: center;
+    font-weight: bold;
+}
+"@
+
+# --- Proceso de Creacion ---
+Write-Host "Iniciando la creacion de la extension 'Quick Link Copier'..." -ForegroundColor Yellow
+
+# Eliminar carpeta antigua si existe, para asegurar una instalacion limpia
+if (Test-Path -Path $projectPath) {
+    Write-Host "  [AVISO] Se encontro una carpeta existente. Se eliminara para crear una nueva." -ForegroundColor Gray
+    Remove-Item -Path $projectPath -Recurse -Force
+}
+
+# Crear directorio principal y subdirectorio
+New-Item -Path $projectPath -ItemType Directory -Force | Out-Null
+New-Item -Path (Join-Path -Path $projectPath -ChildPath $subFolderName) -ItemType Directory | Out-Null
+Write-Host "  [OK] Carpetas creadas en tu Escritorio." -ForegroundColor Green
+
+# Crear y llenar cada archivo usando el comando compatible Set-Content
+Set-Content -Path (Join-Path -Path $projectPath -ChildPath "manifest.json") -Value $manifestContent -Encoding utf8
+Set-Content -Path (Join-Path -Path $projectPath -ChildPath "popup.html") -Value $popupHtmlContent -Encoding utf8
+Set-Content -Path (Join-Path -Path $projectPath -ChildPath "popup.js") -Value $popupJsContent -Encoding utf8
+Set-Content -Path (Join-Path -Path $projectPath -ChildPath "styles.css") -Value $stylesCssContent -Encoding utf8
+Write-Host "  [OK] Archivos de codigo creados y llenados." -ForegroundColor Green
+
+Write-Host ""
+Write-Host "¡PROCESO COMPLETADO!" -ForegroundColor Cyan
+Write-Host "La carpeta '$folderName' ha sido creada en tu Escritorio."
+Write-Host "Solo falta añadir 4 imagenes a la carpeta 'icons' y cargarla en Chrome."
+
+# Abrir la carpeta del proyecto en el Explorador de Archivos
+Invoke-Item -Path $projectPath
